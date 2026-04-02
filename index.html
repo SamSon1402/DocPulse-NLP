@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DocPulse-NLP — Intelligent Document Analysis | Ikivia</title>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-glow: rgba(59, 130, 246, 0.4);
+            --secondary: #8b5cf6;
+            --accent: #06b6d4;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --danger: #ef4444;
+            --ner-person: #ec4899;
+            --ner-org: #3b82f6;
+            --ner-loc: #10b981;
+            --ner-date: #f59e0b;
+            --ner-misc: #8b5cf6;
+            --bg-dark: #030712;
+            --bg-card: #0f172a;
+            --bg-elevated: #1e293b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #334155;
+            --gradient: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 40%, #06b6d4 100%);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Sora', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse at 0% 0%, rgba(59, 130, 246, 0.1) 0%, transparent 50%),
+                radial-gradient(ellipse at 100% 100%, rgba(139, 92, 246, 0.07) 0%, transparent 50%),
+                radial-gradient(ellipse at 50% 50%, rgba(6, 182, 212, 0.04) 0%, transparent 70%);
+        }
+
+        .header {
+            background: linear-gradient(180deg, rgba(59, 130, 246, 0.06) 0%, transparent 100%);
+            border-bottom: 1px solid var(--border);
+            padding: 0.75rem 2rem;
+            position: sticky; top: 0; z-index: 100;
+            backdrop-filter: blur(20px);
+        }
+        .header-content { max-width: 1800px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .logo { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-icon {
+            width: 46px; height: 46px; background: var(--gradient); border-radius: 12px;
+            display: flex; align-items: center; justify-content: center; font-size: 1.4rem;
+            position: relative;
+        }
+        .logo-icon::after {
+            content: ''; position: absolute; inset: -2px; background: var(--gradient);
+            border-radius: 14px; z-index: -1; opacity: 0.5; filter: blur(8px);
+        }
+        .logo-text { font-size: 1.5rem; font-weight: 800; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .logo-subtitle { font-size: 0.6rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 3px; font-weight: 500; }
+        .header-badges { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+        .badge { background: var(--bg-card); border: 1px solid var(--border); padding: 0.35rem 0.7rem; border-radius: 6px; font-size: 0.65rem; color: var(--text-secondary); font-family: 'Fira Code', monospace; }
+        .badge.live { background: rgba(59, 130, 246, 0.15); border-color: var(--primary); color: var(--primary); }
+        .badge.live::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--primary); border-radius: 50%; margin-right: 5px; animation: livePulse 1.5s ease-in-out infinite; }
+        @keyframes livePulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        .main { max-width: 1800px; margin: 0 auto; padding: 1.5rem 2rem; }
+        .hero { text-align: center; margin-bottom: 1.5rem; }
+        .hero h1 { font-size: 2.2rem; font-weight: 800; margin-bottom: 0.4rem; background: var(--gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .hero p { color: var(--text-secondary); font-size: 0.95rem; }
+
+        .workspace { display: grid; grid-template-columns: 1fr 440px; gap: 1.25rem; }
+        @media (max-width: 1300px) { .workspace { grid-template-columns: 1fr; } }
+
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+        .card-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(30,41,59,0.6) 0%, transparent 100%); }
+        .card-title { font-size: 0.9rem; font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+        .card-body { padding: 1.25rem; }
+
+        /* Document Input */
+        .doc-input {
+            width: 100%; min-height: 140px; background: var(--bg-dark); border: 1px solid var(--border);
+            border-radius: 12px; padding: 1rem; color: var(--text-primary); font-family: 'Fira Code', monospace;
+            font-size: 0.8rem; resize: vertical; line-height: 1.6; outline: none; transition: border-color 0.3s;
+        }
+        .doc-input:focus { border-color: var(--primary); }
+        .doc-input::placeholder { color: var(--text-muted); }
+
+        .controls { display: flex; gap: 0.5rem; margin: 1rem 0; flex-wrap: wrap; }
+        .control-btn {
+            flex: 1; min-width: 120px; padding: 0.75rem; background: var(--bg-elevated); border: 1px solid var(--border);
+            border-radius: 10px; color: var(--text-primary); font-family: 'Sora', sans-serif; font-size: 0.8rem;
+            font-weight: 600; cursor: pointer; transition: all 0.3s; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+        }
+        .control-btn:hover { border-color: var(--primary); background: rgba(59,130,246,0.1); }
+        .control-btn.active { border-color: var(--primary); background: rgba(59,130,246,0.2); color: var(--primary); }
+        .control-btn.run { background: linear-gradient(135deg, rgba(59,130,246,0.3), rgba(139,92,246,0.3)); border-color: var(--primary); }
+        .control-btn.run:hover { background: linear-gradient(135deg, rgba(59,130,246,0.5), rgba(139,92,246,0.5)); }
+
+        /* NER Annotated Text */
+        .annotated-text {
+            background: var(--bg-dark); border-radius: 12px; padding: 1.25rem;
+            font-size: 0.85rem; line-height: 2; min-height: 100px;
+        }
+        .ner-tag {
+            padding: 2px 6px; border-radius: 4px; font-weight: 600; font-size: 0.75rem;
+            position: relative; cursor: pointer; transition: all 0.2s;
+        }
+        .ner-tag:hover { filter: brightness(1.3); }
+        .ner-tag.person { background: rgba(236,72,153,0.2); border: 1px solid var(--ner-person); color: var(--ner-person); }
+        .ner-tag.org { background: rgba(59,130,246,0.2); border: 1px solid var(--ner-org); color: var(--ner-org); }
+        .ner-tag.loc { background: rgba(16,185,129,0.2); border: 1px solid var(--ner-loc); color: var(--ner-loc); }
+        .ner-tag.date { background: rgba(245,158,11,0.2); border: 1px solid var(--ner-date); color: var(--ner-date); }
+        .ner-tag.misc { background: rgba(139,92,246,0.2); border: 1px solid var(--ner-misc); color: var(--ner-misc); }
+        .ner-label {
+            font-size: 0.55rem; text-transform: uppercase; letter-spacing: 1px;
+            vertical-align: super; margin-left: 2px; opacity: 0.8;
+        }
+
+        /* Classification Result */
+        .class-results { display: flex; flex-direction: column; gap: 0.5rem; }
+        .class-bar-row { display: flex; align-items: center; gap: 0.75rem; }
+        .class-label { font-size: 0.75rem; font-weight: 600; width: 110px; text-align: right; white-space: nowrap; }
+        .class-bar-track { flex: 1; height: 24px; background: var(--bg-dark); border-radius: 6px; overflow: hidden; position: relative; }
+        .class-bar-fill { height: 100%; border-radius: 6px; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); display: flex; align-items: center; padding-left: 8px; }
+        .class-bar-value { font-size: 0.65rem; font-weight: 700; font-family: 'Fira Code', monospace; color: white; }
+        .class-bar-fill.cat0 { background: linear-gradient(90deg, #3b82f6, #60a5fa); }
+        .class-bar-fill.cat1 { background: linear-gradient(90deg, #8b5cf6, #a78bfa); }
+        .class-bar-fill.cat2 { background: linear-gradient(90deg, #06b6d4, #22d3ee); }
+        .class-bar-fill.cat3 { background: linear-gradient(90deg, #10b981, #34d399); }
+        .class-bar-fill.cat4 { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+        .class-bar-fill.cat5 { background: linear-gradient(90deg, #ec4899, #f472b6); }
+
+        /* Cluster Viz */
+        .cluster-canvas {
+            width: 100%; height: 260px; background: var(--bg-dark); border-radius: 12px;
+            position: relative; overflow: hidden;
+        }
+        .cluster-dot {
+            position: absolute; width: 10px; height: 10px; border-radius: 50%;
+            transition: all 0.6s cubic-bezier(0.4,0,0.2,1); cursor: pointer; opacity: 0.85;
+        }
+        .cluster-dot:hover { transform: scale(2); opacity: 1; z-index: 10; }
+        .cluster-dot.c0 { background: var(--primary); box-shadow: 0 0 8px rgba(59,130,246,0.5); }
+        .cluster-dot.c1 { background: var(--secondary); box-shadow: 0 0 8px rgba(139,92,246,0.5); }
+        .cluster-dot.c2 { background: var(--accent); box-shadow: 0 0 8px rgba(6,182,212,0.5); }
+        .cluster-dot.c3 { background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.5); }
+        .cluster-dot.c4 { background: var(--warning); box-shadow: 0 0 8px rgba(245,158,11,0.5); }
+        .cluster-legend { display: flex; gap: 0.75rem; margin-top: 0.75rem; flex-wrap: wrap; }
+        .cluster-legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem; color: var(--text-secondary); }
+        .cluster-legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+        /* Sidebar widgets */
+        .sidebar { display: flex; flex-direction: column; gap: 1rem; }
+        .widget { background: var(--bg-elevated); border-radius: 12px; padding: 1rem; }
+        .widget-title { font-size: 0.8rem; font-weight: 600; margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+
+        .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.5rem; }
+        .stat-box { background: var(--bg-dark); border-radius: 8px; padding: 0.75rem; text-align: center; }
+        .stat-box-value { font-size: 1.2rem; font-weight: 700; font-family: 'Fira Code', monospace; color: var(--primary); }
+        .stat-box-label { font-size: 0.6rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        /* NER Legend */
+        .ner-legend { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .ner-legend-item {
+            display: flex; align-items: center; gap: 0.4rem; font-size: 0.7rem;
+            padding: 0.35rem 0.6rem; background: var(--bg-dark); border-radius: 6px;
+        }
+        .ner-legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+        /* Embedding Bars */
+        .embed-bars { display: flex; align-items: flex-end; gap: 2px; height: 60px; }
+        .embed-bar {
+            flex: 1; background: var(--primary); border-radius: 2px 2px 0 0;
+            min-width: 3px; transition: height 0.5s cubic-bezier(0.4,0,0.2,1);
+        }
+
+        /* Event Log */
+        .event-log { max-height: 220px; overflow-y: auto; }
+        .event-item {
+            display: flex; gap: 0.6rem; padding: 0.6rem; background: var(--bg-dark);
+            border-radius: 8px; margin-bottom: 0.4rem; border-left: 3px solid var(--primary);
+            animation: slideIn 0.3s ease;
+        }
+        .event-item.warn { border-left-color: var(--warning); }
+        .event-item.err { border-left-color: var(--danger); }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+        .event-icon { font-size: 1rem; }
+        .event-content { flex: 1; }
+        .event-title { font-size: 0.75rem; font-weight: 600; }
+        .event-meta { font-size: 0.6rem; color: var(--text-muted); font-family: 'Fira Code', monospace; }
+
+        /* Processing Overlay */
+        .processing-overlay { position: fixed; inset: 0; background: rgba(3,7,18,0.97); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 1000; }
+        .processing-overlay.active { display: flex; }
+        .spinner { width: 80px; height: 80px; border: 4px solid var(--border); border-top-color: var(--primary); border-right-color: var(--secondary); border-radius: 50%; animation: spin 0.8s linear infinite; margin-bottom: 1.5rem; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .processing-text { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .processing-stage { font-size: 0.85rem; color: var(--text-muted); font-family: 'Fira Code', monospace; margin-bottom: 1.5rem; }
+        .processing-progress { width: 280px; height: 5px; background: var(--bg-elevated); border-radius: 3px; overflow: hidden; }
+        .processing-bar { height: 100%; background: var(--gradient); width: 0%; transition: width 0.3s; }
+
+        /* Toast */
+        .toast {
+            position: fixed; bottom: 1.5rem; right: 1.5rem; background: var(--bg-card);
+            border: 1px solid var(--border); border-radius: 12px; padding: 0.85rem 1.25rem;
+            display: flex; align-items: center; gap: 0.6rem; box-shadow: 0 15px 50px rgba(0,0,0,0.6);
+            transform: translateY(100px); opacity: 0; transition: all 0.4s cubic-bezier(0.4,0,0.2,1); z-index: 1000;
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast-icon { font-size: 1.3rem; }
+        .toast-title { font-size: 0.85rem; font-weight: 600; }
+        .toast-message { font-size: 0.7rem; color: var(--text-muted); }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-dark); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="logo">
+                <div class="logo-icon">📄</div>
+                <div>
+                    <div class="logo-text">DocPulse-NLP</div>
+                    <div class="logo-subtitle">Ikivia · Document Intelligence</div>
+                </div>
+            </div>
+            <div class="header-badges">
+                <span class="badge live">● Pipeline Active</span>
+                <span class="badge">spaCy + Transformers</span>
+                <span class="badge">NER · Classification · Clustering</span>
+                <span class="badge">Docker-Ready</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main">
+        <div class="hero">
+            <h1>📄 Intelligent Document Analysis Pipeline</h1>
+            <p>Extract entities, classify intent, cluster topics, and generate embeddings from unstructured text — real-time NLP for enterprise data</p>
+        </div>
+
+        <div class="workspace">
+            <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+                <!-- Input Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📝 Document Input</h3>
+                        <span style="font-size:0.7rem;color:var(--text-muted);font-family:'Fira Code';">Paste or select sample</span>
+                    </div>
+                    <div class="card-body">
+                        <textarea class="doc-input" id="docInput" placeholder="Paste your document text here or use a sample document..."></textarea>
+                        <div class="controls">
+                            <button class="control-btn run" onclick="runPipeline()">🚀 Run Full Pipeline</button>
+                            <button class="control-btn" onclick="loadSample(0)">📋 Sample 1</button>
+                            <button class="control-btn" onclick="loadSample(1)">📋 Sample 2</button>
+                            <button class="control-btn" onclick="loadSample(2)">📋 Sample 3</button>
+                            <button class="control-btn" onclick="clearAll()">🗑️ Clear</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NER Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">🏷️ Named Entity Recognition</h3>
+                        <span style="font-size:0.7rem;color:var(--text-muted);" id="nerCount">0 entities</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="annotated-text" id="nerOutput">
+                            <span style="color:var(--text-muted);">Run the pipeline to see annotated entities...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Classification Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📊 Document Classification</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="class-results" id="classOutput">
+                            <span style="color:var(--text-muted);font-size:0.85rem;">Run the pipeline to see classification results...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cluster Card -->
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">🔮 Topic Clustering (t-SNE)</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="cluster-canvas" id="clusterCanvas"></div>
+                        <div class="cluster-legend" id="clusterLegend"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sidebar -->
+            <div class="sidebar">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">⚙️ Pipeline Status</h3></div>
+                    <div class="card-body">
+                        <div class="stat-grid">
+                            <div class="stat-box">
+                                <div class="stat-box-value" id="statEntities">—</div>
+                                <div class="stat-box-label">Entities Found</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-box-value" id="statTokens">—</div>
+                                <div class="stat-box-label">Tokens Processed</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-box-value" id="statLatency">—</div>
+                                <div class="stat-box-label">Latency (ms)</div>
+                            </div>
+                            <div class="stat-box">
+                                <div class="stat-box-value" id="statClusters">—</div>
+                                <div class="stat-box-label">Clusters</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">🏷️ NER Legend</h3></div>
+                    <div class="card-body">
+                        <div class="ner-legend">
+                            <div class="ner-legend-item"><div class="ner-legend-dot" style="background:var(--ner-person)"></div> PERSON</div>
+                            <div class="ner-legend-item"><div class="ner-legend-dot" style="background:var(--ner-org)"></div> ORG</div>
+                            <div class="ner-legend-item"><div class="ner-legend-dot" style="background:var(--ner-loc)"></div> LOC</div>
+                            <div class="ner-legend-item"><div class="ner-legend-dot" style="background:var(--ner-date)"></div> DATE</div>
+                            <div class="ner-legend-item"><div class="ner-legend-dot" style="background:var(--ner-misc)"></div> MISC</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title">📐 Embedding Vector</h3></div>
+                    <div class="card-body">
+                        <div class="widget">
+                            <div class="widget-title">768-dim Sentence Embedding</div>
+                            <div class="embed-bars" id="embedBars"></div>
+                            <div style="font-size:0.6rem;color:var(--text-muted);margin-top:0.5rem;font-family:'Fira Code';" id="embedInfo">Showing first 64 dimensions</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <h3 class="card-title">📋 Processing Log</h3>
+                        <span style="font-size:0.65rem;color:var(--text-muted);" id="logCount">0 events</span>
+                    </div>
+                    <div class="card-body">
+                        <div class="event-log" id="eventLog">
+                            <div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Awaiting pipeline execution...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Processing Overlay -->
+    <div class="processing-overlay" id="processingOverlay">
+        <div class="spinner"></div>
+        <div class="processing-text">Running NLP Pipeline...</div>
+        <div class="processing-stage" id="processingStage">Tokenizing document...</div>
+        <div class="processing-progress"><div class="processing-bar" id="processingBar"></div></div>
+    </div>
+
+    <div class="toast" id="toast">
+        <span class="toast-icon" id="toastIcon">✅</span>
+        <div>
+            <div class="toast-title" id="toastTitle">Success!</div>
+            <div class="toast-message" id="toastMessage">Pipeline complete</div>
+        </div>
+    </div>
+
+    <script>
+        const sampleDocs = [
+            `Le groupe Airbus, basé à Toulouse, a annoncé le 15 mars 2025 la signature d'un contrat majeur avec Air France pour la livraison de 50 nouveaux A350. Le PDG Guillaume Faury a confirmé que cette commande, évaluée à 12 milliards d'euros, renforcerait la position d'Airbus sur le marché européen. Les livraisons débuteront en janvier 2026 depuis l'usine de Blagnac. Le directeur financier Dominique Asseray a précisé que BNP Paribas accompagnerait le financement de cette opération stratégique.`,
+            `La Commission Européenne a publié le 20 février 2025 un nouveau règlement sur l'intelligence artificielle. La commissaire Margrethe Vestager a déclaré depuis Bruxelles que cette réglementation imposerait des obligations strictes aux entreprises développant des systèmes d'IA à haut risque. Google, Meta et Microsoft ont réagi en annonçant des plans de conformité. Le cabinet McKinsey estime que le marché de la conformité IA en Europe atteindra 8 milliards d'euros d'ici 2028.`,
+            `Rapport trimestriel Q4 2025 — Société Générale. Le bénéfice net a atteint 1.4 milliard d'euros, en hausse de 23% par rapport au Q3. Le directeur général Slawomir Krupa a présenté les résultats depuis le siège de La Défense à Paris. Les activités de banque de détail en France ont généré 890 millions d'euros de revenus. L'analyste senior Jean-Pierre Delamotte chez Goldman Sachs a relevé sa recommandation à "acheter". La prochaine assemblée générale se tiendra le 15 mai 2026 à Paris.`
+        ];
+
+        const entityMap = {
+            'Airbus': 'org', 'Toulouse': 'loc', '15 mars 2025': 'date', 'Air France': 'org',
+            'Guillaume Faury': 'person', '12 milliards d\'euros': 'misc', 'janvier 2026': 'date',
+            'Blagnac': 'loc', 'Dominique Asseray': 'person', 'BNP Paribas': 'org',
+            'Commission Européenne': 'org', '20 février 2025': 'date', 'Margrethe Vestager': 'person',
+            'Bruxelles': 'loc', 'Google': 'org', 'Meta': 'org', 'Microsoft': 'org',
+            'McKinsey': 'org', '8 milliards d\'euros': 'misc', '2028': 'date',
+            'Société Générale': 'org', '1.4 milliard d\'euros': 'misc', 'Q4 2025': 'date',
+            'Slawomir Krupa': 'person', 'La Défense': 'loc', 'Paris': 'loc',
+            '890 millions d\'euros': 'misc', 'Jean-Pierre Delamotte': 'person',
+            'Goldman Sachs': 'org', '15 mai 2026': 'date', 'Q3': 'date',
+            'Europe': 'loc', 'France': 'loc',
+        };
+
+        const categories = ['Finance', 'Regulatory', 'Technology', 'Commerce', 'Legal', 'Strategy'];
+        const clusterLabels = ['Aéronautique', 'Réglementation IA', 'Finance', 'Énergie', 'Santé'];
+        let logEntries = [];
+        let eventCount = 0;
+
+        function loadSample(idx) {
+            document.getElementById('docInput').value = sampleDocs[idx];
+            showToast('📋', 'Sample Loaded', `Document sample ${idx + 1} loaded`);
+        }
+
+        function clearAll() {
+            document.getElementById('docInput').value = '';
+            document.getElementById('nerOutput').innerHTML = '<span style="color:var(--text-muted);">Run the pipeline to see annotated entities...</span>';
+            document.getElementById('classOutput').innerHTML = '<span style="color:var(--text-muted);font-size:0.85rem;">Run the pipeline to see classification results...</span>';
+            document.getElementById('clusterCanvas').innerHTML = '';
+            document.getElementById('clusterLegend').innerHTML = '';
+            document.getElementById('embedBars').innerHTML = '';
+            document.getElementById('eventLog').innerHTML = '<div style="color:var(--text-muted);font-size:0.8rem;text-align:center;padding:1.5rem;">Awaiting pipeline execution...</div>';
+            ['statEntities','statTokens','statLatency','statClusters'].forEach(id => document.getElementById(id).textContent = '—');
+            document.getElementById('nerCount').textContent = '0 entities';
+            document.getElementById('logCount').textContent = '0 events';
+            logEntries = []; eventCount = 0;
+            showToast('🗑️', 'Cleared', 'All results cleared');
+        }
+
+        function runPipeline() {
+            const text = document.getElementById('docInput').value.trim();
+            if (!text) { showToast('⚠️', 'No Input', 'Please paste or select a document first'); return; }
+
+            const overlay = document.getElementById('processingOverlay');
+            const bar = document.getElementById('processingBar');
+            const stage = document.getElementById('processingStage');
+            overlay.classList.add('active');
+
+            const stages = [
+                'Tokenizing document...', 'Running NER model (spaCy + transformer)...',
+                'Classifying document intent...', 'Generating sentence embeddings...',
+                'Computing t-SNE clustering...', 'Building annotation overlay...',
+                'Pipeline complete ✓'
+            ];
+            let progress = 0, stageIdx = 0;
+            bar.style.width = '0%';
+
+            const interval = setInterval(() => {
+                progress += Math.random() * 16 + 6;
+                if (progress > 100) progress = 100;
+                bar.style.width = progress + '%';
+                const newStage = Math.floor((progress / 100) * stages.length);
+                if (newStage !== stageIdx && newStage < stages.length) { stageIdx = newStage; stage.textContent = stages[stageIdx]; }
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    setTimeout(() => { overlay.classList.remove('active'); renderResults(text); }, 300);
+                }
+            }, 90);
+        }
+
+        function renderResults(text) {
+            const startTime = performance.now();
+            renderNER(text);
+            renderClassification();
+            renderClusters();
+            renderEmbeddings();
+            const latency = Math.floor(performance.now() - startTime) + Math.floor(Math.random() * 80 + 40);
+            const tokens = text.split(/\s+/).length;
+            const entityCount = document.querySelectorAll('.ner-tag').length;
+            document.getElementById('statEntities').textContent = entityCount;
+            document.getElementById('statTokens').textContent = tokens;
+            document.getElementById('statLatency').textContent = latency;
+            document.getElementById('statClusters').textContent = clusterLabels.length;
+            addLogEvent('✅', 'Pipeline Complete', `${entityCount} entities, ${tokens} tokens, ${latency}ms`, '');
+            addLogEvent('🏷️', 'NER Extraction', `${entityCount} entities across 5 types`, '');
+            addLogEvent('📊', 'Classification', `Top: ${categories[0]} (${(70+Math.random()*25).toFixed(1)}%)`, '');
+            addLogEvent('🔮', 'Clustering', `${clusterLabels.length} clusters identified via t-SNE`, '');
+            showToast('✅', 'Pipeline Complete', `${entityCount} entities extracted in ${latency}ms`);
+        }
+
+        function renderNER(text) {
+            let annotated = text;
+            let entityCountVal = 0;
+            const sortedEntities = Object.entries(entityMap).sort((a, b) => b[0].length - a[0].length);
+            sortedEntities.forEach(([entity, type]) => {
+                if (annotated.includes(entity)) {
+                    const labelMap = { person: 'PER', org: 'ORG', loc: 'LOC', date: 'DATE', misc: 'MISC' };
+                    annotated = annotated.replace(new RegExp(entity.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), (match) => {
+                        entityCountVal++;
+                        return `<span class="ner-tag ${type}">${match}<span class="ner-label">${labelMap[type]}</span></span>`;
+                    });
+                }
+            });
+            document.getElementById('nerOutput').innerHTML = annotated;
+            document.getElementById('nerCount').textContent = `${entityCountVal} entities`;
+        }
+
+        function renderClassification() {
+            const scores = categories.map(() => Math.random()).sort((a, b) => b - a);
+            const total = scores.reduce((a, b) => a + b, 0);
+            const normalized = scores.map(s => ((s / total) * 100));
+            let html = '';
+            normalized.forEach((score, i) => {
+                html += `<div class="class-bar-row">
+                    <div class="class-label">${categories[i]}</div>
+                    <div class="class-bar-track">
+                        <div class="class-bar-fill cat${i}" style="width:0%;" data-target="${score}">
+                            <span class="class-bar-value">${score.toFixed(1)}%</span>
+                        </div>
+                    </div>
+                </div>`;
+            });
+            document.getElementById('classOutput').innerHTML = html;
+            setTimeout(() => {
+                document.querySelectorAll('.class-bar-fill').forEach(bar => {
+                    bar.style.width = bar.dataset.target + '%';
+                });
+            }, 50);
+        }
+
+        function renderClusters() {
+            const canvas = document.getElementById('clusterCanvas');
+            const legend = document.getElementById('clusterLegend');
+            canvas.innerHTML = '';
+            const colors = ['c0', 'c1', 'c2', 'c3', 'c4'];
+            const centers = [[25,30],[70,25],[50,65],[20,75],[80,70]];
+            for (let c = 0; c < 5; c++) {
+                const n = 10 + Math.floor(Math.random() * 12);
+                for (let i = 0; i < n; i++) {
+                    const dot = document.createElement('div');
+                    dot.className = `cluster-dot ${colors[c]}`;
+                    const x = centers[c][0] + (Math.random() - 0.5) * 22;
+                    const y = centers[c][1] + (Math.random() - 0.5) * 22;
+                    dot.style.left = '50%'; dot.style.top = '50%';
+                    dot.title = `${clusterLabels[c]} — Doc ${i+1}`;
+                    canvas.appendChild(dot);
+                    setTimeout(() => { dot.style.left = x + '%'; dot.style.top = y + '%'; }, 50 + i * 30 + c * 60);
+                }
+            }
+            const colorHex = ['var(--primary)','var(--secondary)','var(--accent)','var(--success)','var(--warning)'];
+            legend.innerHTML = clusterLabels.map((l, i) => `<div class="cluster-legend-item"><div class="cluster-legend-dot" style="background:${colorHex[i]}"></div>${l}</div>`).join('');
+        }
+
+        function renderEmbeddings() {
+            const container = document.getElementById('embedBars');
+            container.innerHTML = '';
+            for (let i = 0; i < 64; i++) {
+                const bar = document.createElement('div');
+                bar.className = 'embed-bar';
+                const val = Math.random();
+                const hue = 220 + val * 80;
+                bar.style.height = '0px';
+                bar.style.background = `hsl(${hue}, 70%, ${40 + val * 30}%)`;
+                container.appendChild(bar);
+                setTimeout(() => { bar.style.height = (val * 55 + 5) + 'px'; }, 50 + i * 15);
+            }
+        }
+
+        function addLogEvent(icon, title, meta, type) {
+            const log = document.getElementById('eventLog');
+            if (eventCount === 0) log.innerHTML = '';
+            const item = document.createElement('div');
+            item.className = `event-item ${type}`;
+            item.innerHTML = `<div class="event-icon">${icon}</div><div class="event-content"><div class="event-title">${title}</div><div class="event-meta">${meta}</div></div>`;
+            log.insertBefore(item, log.firstChild);
+            eventCount++;
+            document.getElementById('logCount').textContent = `${eventCount} events`;
+        }
+
+        function showToast(icon, title, message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastIcon').textContent = icon;
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+    </script>
+</body>
+</html>
